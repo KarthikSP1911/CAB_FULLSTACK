@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CabFare | Premium Ride Price Predictor</title>
+    <link rel="stylesheet" href="/frontend/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=Outfit:wght@400;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="bg-glow"></div>
+    <main class="app-container">
+        <header>
+            <h1 class="logo">Cab<span>Fare</span></h1>
+            <p class="subtitle">AI-Powered Price Estimation</p>
+        </header>
+
+        <div class="glass-card">
+            <form id="predictionForm">
+                <div class="input-group">
+                    <label for="vehicle_type">Vehicle Type</label>
+                    <select id="vehicle_type" required>
+                        <option value="Auto">Auto</option>
+                        <option value="Bike">Bike</option>
+                        <option value="Go Sedan">Go Sedan</option>
+                        <option value="Premier Sedan">Premier Sedan</option>
+                    </select>
+                </div>
+
+                <div class="row">
+                    <div class="input-group">
+                        <label for="ride_distance">Distance (km)</label>
+                        <input type="number" id="ride_distance" step="0.1" placeholder="e.g. 5.5" required>
+                    </div>
+                    <div class="input-group">
+                        <label for="surge">Surge Multiplier</label>
+                        <input type="number" id="surge" step="0.1" value="1.0" min="0.5" max="3.0">
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="input-group">
+                        <label for="payment_method">Payment Method</label>
+                        <select id="payment_method" required>
+                            <option value="Wallet">Wallet / UPI</option>
+                            <option value="Card">Credit/Debit Card</option>
+                            <option value="Cash">Cash</option>
+                        </select>
+                    </div>
+                    <div class="input-group">
+                        <label for="ride_time">Pickup Time</label>
+                        <input type="datetime-local" id="ride_time" required>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="input-group">
+                        <label for="customer_rating">Customer Rating</label>
+                        <div class="rating-input">
+                            <input type="range" id="customer_rating" min="1" max="5" value="5">
+                            <span id="customerRatingVal">5</span>
+                        </div>
+                    </div>
+                    <div class="input-group">
+                        <label for="driver_ratings">Driver Rating</label>
+                        <div class="rating-input">
+                            <input type="range" id="driver_ratings" min="1" max="5" value="5">
+                            <span id="driverRatingVal">5</span>
+                        </div>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn-predict" id="predictBtn">
+                    <span class="btn-text">Estimate Fare</span>
+                    <div class="loader" id="loader"></div>
+                </button>
+            </form>
+
+            <div id="resultCard" class="result-container hidden">
+                <h3>Estimated Fare</h3>
+                <div class="fare-value">
+                    <span class="currency">₹</span>
+                    <span id="predictedFare">--</span>
+                </div>
+                <div class="fare-details">
+                    <p id="rideInfo"></p>
+                </div>
+            </div>
+        </div>
+        
+        <footer>
+            <p>&copy; 2024 Antigravity Cab Intelligence</p>
+        </footer>
+    </main>
+    <script src="/frontend/script.js"></script>
+</body>
+</html>
