@@ -8,6 +8,8 @@ import numpy as np
 from pathlib import Path
 from datetime import datetime
 from fastapi.middleware.cors import CORSMiddleware
+import shap
+import sys
 
 app = FastAPI(title="Cab Services Fare Predictor API")
 
@@ -19,19 +21,74 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Load the model pipeline
+# Paths
 BASE_DIR = Path(__file__).resolve().parent
 MODEL_PATH = BASE_DIR / "Cab Services ML" / "models" / "model_pipeline1.pkl"
+BACKGROUND_PATH = BASE_DIR / "Cab Services ML" / "models" / "shap_background.npz"
 
 # Mount static files (CSS, JS)
 app.mount("/frontend", StaticFiles(directory=BASE_DIR / "frontend"), name="frontend")
 
+# --- Load model pipeline ---
+model = None
 try:
     model = joblib.load(MODEL_PATH)
     print(f"Model loaded from {MODEL_PATH}")
 except Exception as e:
     print(f"Error loading model: {e}")
-    model = None
+
+# --- Initialize SHAP explainer ---
+shap_explainer = None
+shap_feature_names = None
+
+if model is not None:
+    try:
+        # Add project root so preprocessing module is importable
+        sys.path.insert(0, str(BASE_DIR / "Cab Services ML"))
+        from data_preprocessing import preprocess
+
+        if BACKGROUND_PATH.exists():
+            # Load cached background data
+            bg = np.load(BACKGROUND_PATH, allow_pickle=True)
+            X_bg_transformed = bg["X_bg"]
+            
+            # If stored as a sparse matrix object in npz, it might be wrapped in a 0-d array
+            if hasattr(X_bg_transformed, "item"):
+                X_bg_transformed = X_bg_transformed.item()
+            
+            # Convert sparse to dense for SHAP explainer
+            if hasattr(X_bg_transformed, "toarray"):
+                X_bg_transformed = X_bg_transformed.toarray()
+                
+            shap_feature_names = list(bg["feature_names"])
+            print(f"SHAP background loaded from cache ({X_bg_transformed.shape[0]} samples)")
+        else:
+            # Build background data on first run
+            df = preprocess()
+            FEATURE_ORDER = [
+                "Ride Distance", "Customer Rating", "Driver Ratings",
+                "Hour", "Time_Block", "Weekday", "Is_Weekend", "Month", "Surge",
+                "Vehicle Type", "Booking Status", "Payment Method",
+            ]
+            X_bg = df[FEATURE_ORDER].sample(n=100, random_state=42)
+            preprocessor = model.named_steps["preprocessor"]
+            X_bg_transformed = preprocessor.transform(X_bg)
+            
+            # Ensure dense before caching and using
+            if hasattr(X_bg_transformed, "toarray"):
+                X_bg_transformed = X_bg_transformed.toarray()
+                
+            shap_feature_names = list(preprocessor.get_feature_names_out())
+            # Cache for future startups
+            np.savez(BACKGROUND_PATH, X_bg=X_bg_transformed, feature_names=shap_feature_names)
+            print(f"SHAP background computed & cached ({X_bg_transformed.shape[0]} samples)")
+
+        regressor = model.named_steps["regressor"]
+        shap_explainer = shap.Explainer(regressor, X_bg_transformed, feature_names=shap_feature_names)
+        print("SHAP explainer initialized.")
+    except Exception as e:
+        print(f"SHAP init warning (predictions still work): {e}")
+        shap_explainer = None
 
 class PredictionRequest(BaseModel):
     ride_distance: float
@@ -82,8 +139,49 @@ async def predict(data: PredictionRequest):
         
         # 3. Inference
         prediction = model.predict(df)
-        
-        return {
+
+        # 4. SHAP explanation
+        shap_data = None
+        if shap_explainer is not None:
+            try:
+                preprocessor = model.named_steps["preprocessor"]
+                df_transformed = preprocessor.transform(df)
+                
+                # CRITICAL: Ensure dense array for SHAP and indexing
+                if hasattr(df_transformed, "toarray"):
+                    df_transformed = df_transformed.toarray()
+                
+                sv = shap_explainer(df_transformed)
+
+                # Robustly extract base value
+                base_val = sv.base_values
+                if hasattr(base_val, "__len__"):
+                    base_val = base_val[0]
+                base_val = float(base_val)
+
+                features_list = []
+                for i, fname in enumerate(shap_feature_names):
+                    # sv.values shape is (1, n_features) for single sample
+                    sv_i = float(sv.values[0][i])
+                    if abs(sv_i) > 0.01:  # skip negligible contributions
+                        features_list.append({
+                            "feature": fname,
+                            "value": float(df_transformed[0][i]),
+                            "contribution": round(sv_i, 2),
+                        })
+                
+                # Sort by absolute contribution (most impactful first)
+                features_list.sort(key=lambda x: abs(x["contribution"]), reverse=True)
+
+                if features_list:
+                    shap_data = {
+                        "base_value": round(base_val, 2),
+                        "features": features_list[:10],  # top 10
+                    }
+            except Exception as e:
+                print(f"SHAP computation warning: {e}")
+
+        response = {
             "predicted_fare": float(round(prediction[0], 2)),
             "currency": "INR",
             "features_derived": {
@@ -91,6 +189,10 @@ async def predict(data: PredictionRequest):
                 "is_weekend": bool(is_weekend)
             }
         }
+        if shap_data is not None:
+            response["shap_explanation"] = shap_data
+
+        return response
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 

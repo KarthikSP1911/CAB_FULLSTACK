@@ -37,10 +37,7 @@
         <main class="main-area">
             <header class="top-nav">
                 <div class="page-title">Intelligence / Fare Prediction</div>
-                <div class="user-profile">
-                    <span style="font-size: 0.8125rem; font-weight: 500; color: var(--uber-gray-400);">Karthik SP</span>
-                    <div class="user-avatar">K</div>
-                </div>
+                
             </header>
 
             <div class="dashboard-grid">
@@ -175,6 +172,22 @@
                         <div class="row total">
                             <span class="label" style="color: var(--uber-white)">Final Prediction</span>
                             <span id="total_fare_display" class="value">₹0.00</span>
+                        </div>
+                    </div>
+
+                    <!-- SHAP Explainability Section -->
+                    <div id="shapSection" class="shap-section hidden">
+                        <div class="shap-header">
+                            <div class="badge badge-ai">
+                                <i data-lucide="brain" style="width: 12px;"></i>
+                                AI EXPLANATION
+                            </div>
+                            <span class="shap-subtitle">What drove this fare</span>
+                        </div>
+                        <div id="shapWaterfall" class="shap-waterfall"></div>
+                        <div class="shap-legend">
+                            <span class="legend-item"><span class="legend-dot legend-positive"></span> Increases fare</span>
+                            <span class="legend-item"><span class="legend-dot legend-negative"></span> Decreases fare</span>
                         </div>
                     </div>
                 </section>

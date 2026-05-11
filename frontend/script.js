@@ -202,6 +202,11 @@ document.addEventListener('DOMContentLoaded', () => {
             ease: "power2.out",
             delay: 0.3
         });
+
+        // Render SHAP explanation if available
+        if (data.shap_explanation) {
+            renderShapWaterfall(data.shap_explanation);
+        }
     };
 
     const notify = (msg, type) => {
@@ -219,5 +224,66 @@ document.addEventListener('DOMContentLoaded', () => {
         setTimeout(() => {
             gsap.to(toast, { y: 20, opacity: 0, duration: 0.4, onComplete: () => toast.remove() });
         }, 3000);
+    };
+
+    // --- SHAP Waterfall Renderer ---
+    const renderShapWaterfall = (shapData) => {
+        const container = document.getElementById('shapWaterfall');
+        const section = document.getElementById('shapSection');
+        container.innerHTML = '';
+
+        const features = shapData.features || [];
+        if (features.length === 0) return;
+
+        // Show the section
+        section.classList.remove('hidden');
+
+        // Find max absolute contribution for bar scaling
+        const maxAbs = Math.max(...features.map(f => Math.abs(f.contribution)), 1);
+
+        features.forEach((feat, idx) => {
+            const row = document.createElement('div');
+            row.className = 'shap-row';
+
+            const isPositive = feat.contribution >= 0;
+            const barWidth = (Math.abs(feat.contribution) / maxAbs) * 100;
+
+            // Clean up feature name for display
+            const displayName = feat.feature
+                .replace(/_/g, ' ')
+                .replace(/Vehicle Type /, '')
+                .replace(/Payment Method /, '')
+                .replace(/Booking Status /, '');
+
+            const sign = isPositive ? '+' : '';
+
+            row.innerHTML = `
+                <div class="shap-label">${displayName}</div>
+                <div class="shap-bar-track">
+                    <div class="shap-bar ${isPositive ? 'shap-positive' : 'shap-negative'}" style="width: 0%"></div>
+                </div>
+                <div class="shap-value ${isPositive ? 'shap-positive-text' : 'shap-negative-text'}">${sign}${feat.contribution.toFixed(0)}</div>
+            `;
+
+            container.appendChild(row);
+
+            // Animate bar width with GSAP
+            const bar = row.querySelector('.shap-bar');
+            gsap.to(bar, {
+                width: `${barWidth}%`,
+                duration: 0.8,
+                delay: 0.6 + idx * 0.08,
+                ease: "power3.out"
+            });
+        });
+
+        // Animate the entire section entrance
+        gsap.fromTo(section,
+            { opacity: 0, y: 20 },
+            { opacity: 1, y: 0, duration: 0.6, ease: "power2.out", delay: 0.4 }
+        );
+
+        // Re-render Lucide icons for the new brain icon
+        if (window.lucide) lucide.createIcons();
     };
 });

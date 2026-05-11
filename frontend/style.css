@@ -553,3 +553,130 @@ input[type="range"]::-webkit-slider-thumb:hover {
 }
 
 .hidden { display: none; }
+
+/* ===== SHAP Explainability Section ===== */
+.shap-section {
+    margin-top: 2rem;
+    padding-top: 2rem;
+    border-top: 1px solid var(--border-subtle);
+}
+
+.shap-header {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 1.25rem;
+}
+
+.shap-header .badge {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+}
+
+.shap-subtitle {
+    font-size: 0.8125rem;
+    color: var(--uber-gray-400);
+    font-weight: 500;
+}
+
+.shap-waterfall {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.shap-row {
+    display: grid;
+    grid-template-columns: 110px 1fr 56px;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 28px;
+}
+
+.shap-label {
+    font-size: 0.8125rem;
+    color: var(--uber-gray-400);
+    font-weight: 500;
+    text-align: right;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.shap-bar-track {
+    height: 18px;
+    background: var(--uber-black-surface);
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.shap-bar {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.3s ease;
+}
+
+.shap-positive {
+    background: linear-gradient(90deg, #05A357, #0CCB6F);
+}
+
+.shap-negative {
+    background: linear-gradient(90deg, #E11900, #FF4D35);
+}
+
+.shap-value {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    text-align: left;
+    font-variant-numeric: tabular-nums;
+}
+
+.shap-positive-text {
+    color: #0CCB6F;
+}
+
+.shap-negative-text {
+    color: #FF4D35;
+}
+
+.shap-legend {
+    display: flex;
+    justify-content: center;
+    gap: 1.5rem;
+    margin-top: 1rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--border-subtle);
+}
+
+.legend-item {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    font-size: 0.75rem;
+    color: var(--uber-gray-400);
+}
+
+.legend-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+}
+
+.legend-positive {
+    background: #0CCB6F;
+}
+
+.legend-negative {
+    background: #FF4D35;
+}
+
+@media (max-width: 768px) {
+    .shap-row {
+        grid-template-columns: 85px 1fr 48px;
+        gap: 0.5rem;
+    }
+    .shap-label {
+        font-size: 0.75rem;
+    }
+}
