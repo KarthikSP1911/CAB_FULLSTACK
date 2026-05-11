@@ -16,8 +16,13 @@ document.addEventListener('DOMContentLoaded', () => {
     // --- Luxury DateTime Initialization ---
     const initDateTime = () => {
         const now = new Date();
-        now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
-        document.getElementById('ride_time').value = now.toISOString().slice(0, 16);
+        // Get local time components and format as YYYY-MM-DDTHH:MM
+        const year = now.getFullYear();
+        const month = String(now.getMonth() + 1).padStart(2, '0');
+        const day = String(now.getDate()).padStart(2, '0');
+        const hours = String(now.getHours()).padStart(2, '0');
+        const minutes = String(now.getMinutes()).padStart(2, '0');
+        document.getElementById('ride_time').value = `${year}-${month}-${day}T${hours}:${minutes}`;
     };
     initDateTime();
 
@@ -205,7 +210,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Render SHAP explanation if available
         if (data.shap_explanation) {
+            console.log("SHAP Explanation received:", data.shap_explanation);
             renderShapWaterfall(data.shap_explanation);
+        } else {
+            console.warn("No SHAP explanation data in response.");
         }
     };
 

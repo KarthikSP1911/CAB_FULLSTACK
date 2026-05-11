@@ -53,7 +53,7 @@ if model is not None:
             X_bg_transformed = bg["X_bg"]
             
             # If stored as a sparse matrix object in npz, it might be wrapped in a 0-d array
-            if hasattr(X_bg_transformed, "item"):
+            if X_bg_transformed.dtype == object and X_bg_transformed.size == 1:
                 X_bg_transformed = X_bg_transformed.item()
             
             # Convert sparse to dense for SHAP explainer
@@ -110,8 +110,20 @@ async def predict(data: PredictionRequest):
         raise HTTPException(status_code=500, detail="Model artifact not found on server.")
 
     try:
-        # 1. Parse Datetime features
-        dt = datetime.fromisoformat(data.ride_time) if data.ride_time else datetime.now()
+        # 1. Parse Datetime features (handles both naive and timezone-aware ISO strings)
+        if data.ride_time:
+            # Remove timezone info if present, treat as local time
+            dt_str = data.ride_time
+            if '+' in dt_str or dt_str.endswith('Z'):
+                # Has timezone - parse and convert to naive local time
+                dt = datetime.fromisoformat(dt_str.replace('Z', '+00:00'))
+                # Convert to local time and strip timezone
+                dt = dt.astimezone().replace(tzinfo=None)
+            else:
+                # No timezone - treat as local time directly
+                dt = datetime.fromisoformat(dt_str)
+        else:
+            dt = datetime.now()
         
         hour = dt.hour
         time_block = hour // 4
@@ -153,20 +165,24 @@ async def predict(data: PredictionRequest):
                 
                 sv = shap_explainer(df_transformed)
 
-                # Robustly extract base value
+                # Robustly extract base value (handles scalars or arrays)
                 base_val = sv.base_values
-                if hasattr(base_val, "__len__"):
+                if hasattr(base_val, "__len__") and len(base_val) > 0:
                     base_val = base_val[0]
                 base_val = float(base_val)
 
                 features_list = []
+                # sv.values can be (1, N) or (N,) depending on SHAP version
+                shap_values = sv.values[0] if len(sv.values.shape) > 1 else sv.values
+                
                 for i, fname in enumerate(shap_feature_names):
-                    # sv.values shape is (1, n_features) for single sample
-                    sv_i = float(sv.values[0][i])
+                    sv_i = float(shap_values[i])
                     if abs(sv_i) > 0.01:  # skip negligible contributions
+                        # Safely get feature value from transformed array
+                        feat_val = float(df_transformed[0][i])
                         features_list.append({
                             "feature": fname,
-                            "value": float(df_transformed[0][i]),
+                            "value": feat_val,
                             "contribution": round(sv_i, 2),
                         })
                 
@@ -179,7 +195,9 @@ async def predict(data: PredictionRequest):
                         "features": features_list[:10],  # top 10
                     }
             except Exception as e:
-                print(f"SHAP computation warning: {e}")
+                print(f"SHAP computation error: {e}")
+                import traceback
+                traceback.print_exc()
 
         response = {
             "predicted_fare": float(round(prediction[0], 2)),
